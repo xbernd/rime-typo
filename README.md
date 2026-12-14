@@ -137,11 +137,21 @@ cp -R dist/"Rime 配置面板.app" ~/Applications/
 
 ```bash
 cd panel
-swiftc -target arm64-apple-macos13.0 RimeColor.swift RimeConfig.swift \
-  CandidatePreviewView.swift NumberStepper.swift ConfigWindowController.swift \
-  test_color.swift test_config.swift test_ui.swift test_main.swift -o /tmp/test_all
-/tmp/test_all
+./selftest.sh
 ```
+
+覆盖三项：
+
+| 项目 | 内容 |
+|---|---|
+| 颜色解析 | 从 `squirrel.yaml` 读全部配色，用**另一套独立实现**逐条对照，188 项 |
+| 配置读写 | YAML 引号规则、结构校验、读取真实配置 |
+| 界面构建 | 窗口尺寸、控件数量、候选格式标量化 |
+
+另外有两条定点校验，防止以后改坏：`0xcb5d00` 必须解成蓝色 `#005dcb`（BGR 顺序）、
+`0x00000000` 必须识别为透明而不是纯黑。
+
+未安装鼠须管时颜色自检会 `SKIP`（不算失败）。
 
 ## 踩过的坑
 
