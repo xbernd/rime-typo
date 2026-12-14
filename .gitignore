@@ -1,0 +1,37 @@
+# ── 构建产物 ──
+RimePanelBar/RimePanelBar
+RimePanelBar/RimePanelBar-arm64
+RimePanelBar/RimePanelBar-x86_64
+RimePanelBar/dist/
+*.app
+
+# ── 编译中间文件 ──
+*.o
+*.dSYM/
+*.swiftmodule
+.swiftpm/
+.build/
+
+# ── 图标中间产物 ──
+*.iconset/
+RimePanelBar/Resources/icon-source.png
+
+# ── 派生数据（从词库生成，见 lua/gen_index.py）──
+# 取消注释可让仓库更小（约省 1MB），但 clone 后需先跑 gen_index.py
+# RimePanelBar/lua/imex_data.txt
+
+# ── macOS ──
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# ── 编辑器 ──
+.vscode/
+.idea/
+*.swp
+*~
+
+# ── 测试临时文件 ──
+*.log
+/tmp/
