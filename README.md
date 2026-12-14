@@ -1,6 +1,13 @@
-# 鼠须管中文输入法 · 完整方案
+# rime-typo
 
-macOS 上的中文输入法，包含：雾凇拼音词库、相邻交换纠错、原生配置面板。
+**给鼠须管（Squirrel）补上「打错一个顺序」的纠错能力。**
+
+`wozia` → 我在　`rugou` → 如果　`yixai` → 一下
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey.svg)](#)
+
+在 54 万词条的词库上实测：打错一次后能找回 **95.9%**，正常输入时被误插候选只有 **0.30%**。
 
 ## 这个项目是怎么来的
 
@@ -36,7 +43,7 @@ macOS 自带的拼音输入法用起来很不顺手。分析后发现，它缺�
 
 ## 换一台电脑怎么装
 
-把整个 `imc-bench` 文件夹拷过去，执行：
+把整个 `rime-typo` 文件夹拷过去，执行：
 
 ```bash
 bash install-rime.sh
@@ -79,47 +86,57 @@ cd RimePanelBar && ./build.sh
 ## 项目结构
 
 ```
-imc-bench/
+rime-typo/
 ├── README.md              本文件
 ├── 技术记录.md              实测数据、根因分析、踩坑总结
 ├── install-rime.sh        一键安装
-└── RimePanelBar/          配置 App 源码
-    ├── build.sh           编译打包（通用二进制）
-    ├── main.swift         菜单栏与窗口管理
-    ├── RimeColor.swift    颜色解析（BGR/ABGR）
-    ├── RimeConfig.swift   配置读写、YAML 校验
+├── correction/            ▸ 纠错模块（项目主体）
+│   ├── imex_filter.lua      相邻交换纠错，rime-lua 过滤器
+│   ├── imex_data.txt        查表索引（1MB，可重新生成）
+│   └── gen_index.py         从词库生成索引
+└── panel/                 ▸ 配置面板
+    ├── build.sh             编译打包（通用二进制）
+    ├── main.swift           菜单栏与窗口管理
+    ├── RimeColor.swift      颜色解析（BGR/ABGR）
+    ├── RimeConfig.swift     配置读写、YAML 校验
     ├── CandidatePreviewView.swift  候选窗预览
     ├── NumberStepper.swift         数字输入 + - 按钮
     ├── UpdateChecker.swift         更新检查
     ├── ConfigWindowController.swift 配置窗口
-    ├── TryCatch.m/h       ObjC 异常桥
-    ├── Resources/         图标源文件
-    ├── lua/
-    │   ├── imex_filter.lua    纠错模块
-    │   ├── imex_data.txt      查表索引（1MB）
-    │   └── gen_index.py       索引生成脚本
-    ├── test_*.swift       离线自检源码
-    └── dist/              构建产物
+    ├── TryCatch.m/h         ObjC 异常桥
+    ├── Resources/           图标
+    └── test_*.swift         离线自检
 ```
 
 ## 开发
 
+### 纠错模块
+
+`correction/imex_filter.lua` 是一个 rime-lua 过滤器，挂在方案里生效。
+改完必须**重启 Squirrel 进程**，只重新部署不足：
+
 ```bash
-cd RimePanelBar
-./build.sh                                  # 编译 arm64 + x86_64，合成通用包
-cp -R dist/"Rime 配置面板.app" ~/Applications/
+pkill -f Squirrel && open -a ~/"Library/Input Methods/Squirrel.app"
 ```
 
-词库更新后要重建纠错索引：
+词库更新后重建索引：
 
 ```bash
-python3 RimePanelBar/lua/gen_index.py       # 从 cn_dicts/base.dict.yaml 重新生成
+python3 correction/gen_index.py      # 从 cn_dicts/base.dict.yaml 生成
+```
+
+### 配置面板
+
+```bash
+cd panel
+./build.sh                           # 编译 arm64 + x86_64
+cp -R dist/"Rime 配置面板.app" ~/Applications/
 ```
 
 离线自检（不需要图形界面）：
 
 ```bash
-cd RimePanelBar
+cd panel
 swiftc -target arm64-apple-macos13.0 RimeColor.swift RimeConfig.swift \
   CandidatePreviewView.swift NumberStepper.swift ConfigWindowController.swift \
   test_color.swift test_config.swift test_ui.swift test_main.swift -o /tmp/test_all

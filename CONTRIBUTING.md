@@ -30,7 +30,7 @@
 ## 开发
 
 ```bash
-cd RimePanelBar
+cd panel
 ./build.sh    # 编译 arm64 + x86_64，合成通用包
 ```
 

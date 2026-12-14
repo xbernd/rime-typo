@@ -12,7 +12,7 @@
 
 本项目代码以 MIT 发布。
 
-需要注意：`RimePanelBar/lua/imex_data.txt` 是**从雾凇拼音词库派生的数据**
+需要注意：`correction/imex_data.txt` 是**从雾凇拼音词库派生的数据**
 （取每个编码下权重最高的词，阈值 ≥ 20000），共 39546 行。
 它由 `lua/gen_index.py` 生成，可以随时从词库重新构建。
 

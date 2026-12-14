@@ -87,18 +87,18 @@ fi
 # ── 3. 纠错模块 ──
 info "部署相邻交换纠错模块"
 mkdir -p "$RIME_DIR/lua"
-if [ -f "$SRC_DIR/RimePanelBar/lua/imex_filter.lua" ]; then
-    cp "$SRC_DIR/RimePanelBar/lua/imex_filter.lua" "$RIME_DIR/lua/"
-    cp "$SRC_DIR/RimePanelBar/lua/imex_data.txt" "$RIME_DIR/lua/" 2>/dev/null || true
+if [ -f "$SRC_DIR/correction/imex_filter.lua" ]; then
+    cp "$SRC_DIR/correction/imex_filter.lua" "$RIME_DIR/lua/"
+    cp "$SRC_DIR/correction/imex_data.txt" "$RIME_DIR/lua/" 2>/dev/null || true
 else
     # 从安装包同级找
     [ -f "$SRC_DIR/imex_filter.lua" ] && cp "$SRC_DIR/imex_filter.lua" "$RIME_DIR/lua/"
 fi
 # 索引文件缺失时，从词库现生成（避免仓库里的大文件丢失时功能失效）
-if [ ! -f "$RIME_DIR/lua/imex_data.txt" ] && [ -f "$SRC_DIR/RimePanelBar/lua/gen_index.py" ]; then
+if [ ! -f "$RIME_DIR/lua/imex_data.txt" ] && [ -f "$SRC_DIR/correction/gen_index.py" ]; then
     if command -v python3 >/dev/null 2>&1; then
         info "  生成纠错索引（约需 10 秒）…"
-        python3 "$SRC_DIR/RimePanelBar/lua/gen_index.py" >/dev/null 2>&1             && cp "$SRC_DIR/RimePanelBar/lua/imex_data.txt" "$RIME_DIR/lua/"             && ok "  索引已生成"             || warn "  索引生成失败，纠错功能将不可用"
+        python3 "$SRC_DIR/correction/gen_index.py" >/dev/null 2>&1             && cp "$SRC_DIR/correction/imex_data.txt" "$RIME_DIR/lua/"             && ok "  索引已生成"             || warn "  索引生成失败，纠错功能将不可用"
     else
         warn "  没有 python3，无法生成纠错索引"
     fi
@@ -121,7 +121,7 @@ fi
 
 # ── 4. 配置 App ──
 info "安装配置面板 App"
-DIST_APP="$SRC_DIR/RimePanelBar/dist/Rime 配置面板.app"
+DIST_APP="$SRC_DIR/panel/dist/Rime 配置面板.app"
 NEED_BUILD=0
 if [ -d "$DIST_APP" ]; then
     # 检查架构是否覆盖本机
@@ -133,9 +133,9 @@ if [ -d "$DIST_APP" ]; then
 fi
 
 if [ ! -d "$DIST_APP" ] || [ "$NEED_BUILD" -eq 1 ]; then
-    if [ -x "$SRC_DIR/RimePanelBar/build.sh" ] && command -v swiftc >/dev/null 2>&1; then
+    if [ -x "$SRC_DIR/panel/build.sh" ] && command -v swiftc >/dev/null 2>&1; then
         info "  预编译包与本机架构不匹配，尝试重新编译…"
-        ( cd "$SRC_DIR/RimePanelBar" && ./build.sh >/dev/null 2>&1 ) || warn "  重编译失败"
+        ( cd "$SRC_DIR/panel" && ./build.sh >/dev/null 2>&1 ) || warn "  重编译失败"
     fi
 fi
 
@@ -145,7 +145,7 @@ if [ -d "$DIST_APP" ]; then
     codesign --force --deep --sign - "$APP_DIR/Rime 配置面板.app" >/dev/null 2>&1 || true
     ok "配置 App 已安装"
 else
-    warn "未找到配置 App，可单独编译：cd RimePanelBar && ./build.sh"
+    warn "未找到配置 App，可单独编译：cd panel && ./build.sh"
 fi
 
 # ── 5. 首次部署 ──
