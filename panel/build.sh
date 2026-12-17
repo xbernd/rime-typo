@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 APP_NAME="Rime 配置面板"
 OUT="dist/$APP_NAME.app"
 SRCS=(main.swift TryCatch.m RimeColor.swift RimeConfig.swift \
-      CandidatePreviewView.swift NumberStepper.swift UpdateChecker.swift \
+      CandidatePreviewView.swift NumberStepper.swift UpdateChecker.swift UpdateInstaller.swift \
       ConfigWindowController.swift)
 
 echo "→ 编译 arm64…"

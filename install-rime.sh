@@ -66,12 +66,14 @@ if [ -f "$RIME_DIR/rime_ice.schema.yaml" ] && [ "$FORCE" -eq 0 ]; then
     warn "覆盖前会备份到 ~/Library/Rime.bak.<时间戳>"
 else
     TMP2=$(mktemp -d)
+    # 先 GitHub 后镜像。实测镜像有滞后（2026-12-17 时南大还是 6 月的包），
+    # 先取镜像会把旧词库当新版本装上。
     info "  下载 rime-ice full.zip（约 15MB）…"
     if ! curl -fsSL --max-time 300 -o "$TMP2/full.zip" \
-        "https://mirror.nju.edu.cn/github-release/iDvel/rime-ice/LatestRelease/full.zip"; then
-        info "  镜像失败，回退 GitHub …"
+        "https://github.com/iDvel/rime-ice/releases/latest/download/full.zip"; then
+        info "  GitHub 失败，改用国内镜像（可能稍旧）…"
         curl -fsSL --max-time 300 -o "$TMP2/full.zip" \
-            "https://github.com/iDvel/rime-ice/releases/latest/download/full.zip" || die "词库下载失败"
+            "https://mirror.nju.edu.cn/github-release/iDvel/rime-ice/LatestRelease/full.zip" || die "词库下载失败"
     fi
     if [ -d "$RIME_DIR" ] && [ "$(ls -A "$RIME_DIR" 2>/dev/null)" ]; then
         BAK="$HOME/Library/Rime.bak.$(date +%Y%m%d%H%M%S)"

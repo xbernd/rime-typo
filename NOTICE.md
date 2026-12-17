@@ -29,4 +29,9 @@
 - `github.com/rime/squirrel/releases/latest` — 引擎安装包
 - `github.com/iDvel/rime-ice` 或南大镜像 — 词库
 
-配置面板的「检查更新」会对上述地址发 HEAD 请求，不上传任何数据。
+配置面板的「检查更新」会先对上述地址发 HEAD 请求（不上传任何数据）；确认有更新并点击
+「立即更新」后，才会下载对应文件、校验签名、备份后替换，并自动重建纠错索引、重新部署。
+
+更新前会自动把 `~/Library/Rime` 备份到 `~/Library/Rime.bak.<时间戳>`（APFS clone，几乎不占空间）。
+用户改过的 `*.custom.yaml`、`lua/imex_filter.lua`、`lua/imex_data.txt`、`custom_phrase.txt`
+不会被词库更新覆盖。

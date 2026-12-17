@@ -299,23 +299,140 @@ final class ConfigWindowController: NSWindowController {
             self.statusLabel.textColor = (e.hasUpdate || l.hasUpdate) ? .systemOrange : .systemGreen
 
             if interactive {
-                let alert = NSAlert()
-                alert.messageText = (e.hasUpdate || l.hasUpdate) ? "有可用更新" : "已是最新"
-                var info = "输入法引擎：\(e.current ?? "未知")"
-                if e.hasUpdate { info += "  →  可更新到 \(e.latest!)" }
-                info += "\n词库（rime-ice）："
-                info += l.hasUpdate ? "有新版本，可重新下载 full.zip 覆盖" : "已是最新"
-                alert.informativeText = info
-                alert.addButton(withTitle: "好")
-                if e.hasUpdate {
-                    alert.addButton(withTitle: "打开下载页")
+                self.presentUpdateDialog(result)
+            }
+        }
+    }
+
+    /// 有更新时弹窗，提供「立即更新」入口。
+    private func presentUpdateDialog(_ result: UpdateChecker.Result) {
+        let e = result.engine
+        let l = result.lexicon
+        let hasUpdate = e.hasUpdate || l.hasUpdate
+
+        let alert = NSAlert()
+        alert.messageText = hasUpdate ? "有可用更新" : "已是最新"
+        var info = "输入法引擎：\(e.current ?? "未知")"
+        if e.hasUpdate { info += "  →  \(e.latest!)" }
+        info += "\n词库（rime-ice）："
+        info += l.hasUpdate ? "有更新" : "已是最新"
+        alert.informativeText = info
+        alert.addButton(withTitle: "好")
+        if hasUpdate { alert.addButton(withTitle: "立即更新") }
+
+        let resp = alert.runModal()
+        if hasUpdate && resp == .alertSecondButtonReturn {
+            confirmAndInstall(result)
+        }
+    }
+
+    /// 确认后执行更新（下载 → 校验 → 备份 → 替换 → 重建索引 → 重新部署）。
+    private func confirmAndInstall(_ result: UpdateChecker.Result) {
+        let e = result.engine
+        let l = result.lexicon
+        var lines: [String] = []
+        if e.hasUpdate { lines.append("• 输入法引擎 \(e.current ?? "?") → \(e.latest!)（约 25MB）") }
+        if l.hasUpdate { lines.append("• 雾凇词库（约 16MB）") }
+        lines.append("")
+        lines.append("更新前会自动备份：~/Library/Rime.bak.<时间戳>")
+        lines.append("更新过程约需 1–3 分钟，期间输入法会短暂停止响应。")
+
+        let confirm = NSAlert()
+        confirm.messageText = "现在更新？"
+        confirm.informativeText = lines.joined(separator: "\n")
+        confirm.addButton(withTitle: "开始更新")
+        confirm.addButton(withTitle: "取消")
+        guard confirm.runModal() == .alertFirstButtonReturn else { return }
+
+        statusLabel.stringValue = "正在更新…"
+        statusLabel.textColor = .secondaryLabelColor
+        let engineLatest = e.latest
+        let lexiconMark = l.latest
+        let needEngine = e.hasUpdate
+        let needLexicon = l.hasUpdate
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try self.performUpdate(needEngine: needEngine, engineLatest: engineLatest,
+                                       needLexicon: needLexicon, lexiconMark: lexiconMark) { msg in
+                    DispatchQueue.main.async { self.statusLabel.stringValue = msg }
                 }
-                let resp = alert.runModal()
-                if e.hasUpdate && resp == .alertSecondButtonReturn {
-                    NSWorkspace.shared.open(URL(string: "https://github.com/rime/squirrel/releases/latest")!)
+                DispatchQueue.main.async {
+                    self.statusLabel.stringValue = "更新完成，已重新部署"
+                    self.statusLabel.textColor = .systemGreen
+                }
+                DispatchQueue.main.async {
+                    let done = NSAlert()
+                    done.messageText = "更新完成"
+                    done.informativeText = "请正常试用输入法确认没问题。"
+                    done.addButton(withTitle: "好")
+                    done.runModal()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.statusLabel.stringValue = "更新失败：\(error.localizedDescription)"
+                    self.statusLabel.textColor = .systemRed
+                    let fail = NSAlert()
+                    fail.messageText = "更新失败"
+                    fail.informativeText = error.localizedDescription
+                    fail.addButton(withTitle: "好")
+                    fail.runModal()
                 }
             }
         }
+    }
+
+    /// 真正执行更新。同步实现（调用方已在后台线程）。
+    private func performUpdate(needEngine: Bool, engineLatest: String?, needLexicon: Bool,
+                               lexiconMark: String?, log: @escaping (String) -> Void) throws {
+        let work = NSTemporaryDirectory() + "rime-typo-update-\(Int(Date().timeIntervalSince1970))"
+        defer { try? FileManager.default.removeItem(atPath: work) }
+
+        let imeDir = NSHomeDirectory() + "/Library/Input Methods"
+        let rimeDir = NSHomeDirectory() + "/Library/Rime"
+
+        if needEngine, let version = engineLatest {
+            let prepared: String
+            switch UpdateInstaller.prepareEngine(version: version, workDir: work, log: log) {
+            case .success(let app): prepared = app
+            case .failure(let err): throw err
+            }
+            log("正在替换引擎…")
+            switch UpdateInstaller.installEngineApp(newApp: prepared, inputMethodsDir: imeDir, log: log) {
+            case .failure(let err): throw err
+            case .success(let msg): log(msg)
+            }
+        }
+
+        if needLexicon {
+            let extracted: String
+            switch UpdateInstaller.prepareLexicon(workDir: work, log: log) {
+            case .success(let d): extracted = d
+            case .failure(let err): throw err
+            }
+            guard let bak = UpdateInstaller.backupRimeDir(rimeDir) else {
+                throw UpdateInstaller.InstallError.message("备份 Rime 目录失败，已中止")
+            }
+            log("已备份到 \(bak)")
+            switch UpdateInstaller.copyLexicon(extracted: extracted, into: rimeDir) {
+            case .failure(let err): throw err
+            case .success(let n): log("已覆盖词库（\(n) 个顶层条目）")
+            }
+            let dict = rimeDir + "/cn_dicts/base.dict.yaml"
+            let idx = rimeDir + "/lua/imex_data.txt"
+            switch UpdateInstaller.rebuildIndex(dictPath: dict, outPath: idx) {
+            case .success(let rows): log("已重建纠错索引（\(rows) 条）")
+            case .failure(let err): throw err
+            }
+
+            // 记录这次更新对应的远程 mark，否则下次检查仍会提示「有更新」
+            if let mark = lexiconMark {
+                UpdateChecker.saveLexiconMark(mark)
+            }
+        }
+
+        log("正在重新部署…")
+        UpdateInstaller.restartSquirrel(inputMethodsDir: imeDir)
     }
 
     @objc private func applyChanges() {

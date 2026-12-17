@@ -62,7 +62,7 @@ bash install-rime.sh
 ### 会下载什么
 
 - Squirrel 引擎：`github.com/rime/squirrel/releases/latest`（版本号运行时动态获取）
-- 雾凇词库：优先南大镜像，失败自动回退 GitHub
+- 雾凇词库：`github.com/iDvel/rime-ice/releases/latest/download/full.zip`；失败时回退南大镜像（可能滞后）
 
 ### 如果 App 架构不匹配
 
@@ -70,7 +70,7 @@ bash install-rime.sh
 没有编译环境时会提示，可以手动执行：
 
 ```bash
-cd RimePanelBar && ./build.sh
+cd panel && ./build.sh
 ```
 
 ### 装完之后
@@ -82,6 +82,26 @@ cd RimePanelBar && ./build.sh
 ### 已装的部分会跳过
 
 重复执行不会覆盖已有配置。想强制重装加 `--force`，词库会先备份到 `~/Library/Rime.bak.<时间戳>`。
+
+## 更新引擎和词库
+
+配置面板的「检查更新」会比对本地与上游版本（Squirrel 的 release tag、rime-ice 的构建指纹）。
+有更新时会多出一个「立即更新」按钮，点确认后自动完成：
+
+1. 下载（引擎约 25MB / 词库约 16MB）
+2. 引擎包校验签名（`codesign --verify --deep --strict`），不过就中止
+3. 备份整个 `~/Library/Rime` 到 `~/Library/Rime.bak.<时间戳>`（APFS clone，几乎不占空间）
+4. 覆盖词库文件（`*.custom.yaml`、`lua/imex_filter.lua`、`lua/imex_data.txt`、`custom_phrase.txt` 会保留）
+5. 从新词库重建纠错索引（与 `correction/gen_index.py` 逐字节等价）
+6. 记录新的版本标记，重启 Squirrel
+
+菜单栏的「检查更新…」也是同一个入口。更新过程约 1–3 分钟，期间输入法会短暂不可用。
+
+### 坑
+
+- **别用南大镜像当第一来源**。2026-12-17 实测它还是 6 月的包，而 GitHub 已经是 12 月的；
+  先取镜像会把旧词库当更新装进去。现在两边都改成 GitHub 优先、镜像仅作回退。
+- 词库的 release 固定叫 `nightly`、没有语义版本号，所以用 full.zip 的 ETag 当构建指纹。
 
 ## 项目结构
 
@@ -101,7 +121,8 @@ rime-typo/
     ├── RimeConfig.swift     配置读写、YAML 校验
     ├── CandidatePreviewView.swift  候选窗预览
     ├── NumberStepper.swift         数字输入 + - 按钮
-    ├── UpdateChecker.swift         更新检查
+    ├── UpdateChecker.swift         更新检查（比对本地与上游版本）
+    ├── UpdateInstaller.swift       更新执行（下载/校验/备份/替换/重建索引）
     ├── ConfigWindowController.swift 配置窗口
     ├── TryCatch.m/h         ObjC 异常桥
     ├── Resources/           图标
@@ -140,13 +161,14 @@ cd panel
 ./selftest.sh
 ```
 
-覆盖三项：
+覆盖四项：
 
 | 项目 | 内容 |
 |---|---|
 | 颜色解析 | 从 `squirrel.yaml` 读全部配色，用**另一套独立实现**逐条对照，188 项 |
 | 配置读写 | YAML 引号规则、结构校验、读取真实配置 |
 | 界面构建 | 窗口尺寸、控件数量、候选格式标量化 |
+| 更新器 | 索引重建（并列权重取先出现、阈值边界）、下载 URL 模板、custom_phrase 保护 |
 
 另外有两条定点校验，防止以后改坏：`0xcb5d00` 必须解成蓝色 `#005dcb`（BGR 顺序）、
 `0x00000000` 必须识别为透明而不是纯黑。

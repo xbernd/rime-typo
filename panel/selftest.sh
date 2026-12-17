@@ -6,9 +6,9 @@ cd "$(dirname "$0")"
 
 echo "→ 编译自检…"
 swiftc -target arm64-apple-macos13.0 \
-  RimeColor.swift RimeConfig.swift UpdateChecker.swift \
+  RimeColor.swift RimeConfig.swift UpdateChecker.swift UpdateInstaller.swift \
   CandidatePreviewView.swift NumberStepper.swift ConfigWindowController.swift \
-  test_color.swift test_config.swift test_ui.swift test_main.swift \
+  test_color.swift test_config.swift test_ui.swift test_update.swift test_main.swift \
   -o /tmp/rime_typo_selftest 2>&1 | grep -E "error|warning" || true
 
 if [ ! -f /tmp/rime_typo_selftest ]; then
